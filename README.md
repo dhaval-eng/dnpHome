@@ -11,7 +11,7 @@ private workout log, and private visit analytics), deployed on Vercel.
 | Home / bio | `index.html` | Public |
 | Blogs | `blogs.html`, `post.html`, `all-posts.html` | Public to read. Publishing and editing require the site password. Individual posts can also be marked "restricted," which gates reading that post (and its comments) behind the password too. |
 | Quotes | `quotes.html` | Public to read; adding a quote requires the password. A "Quote of the day" from [ZenQuotes](https://zenquotes.io/) (credited per its free-tier terms) shows at the top and can be added to the list — duplicates are rejected, ignoring case/punctuation/spacing. |
-| Dad Jokes | `dad-jokes.html` | Public to read; adding a joke requires the password. |
+| Dad Jokes | `dad-jokes.html` | Public to read; adding a joke requires the password. Jokes are shown one at a time by clicking a magic 8-ball, in shuffled order (every joke comes up once before any repeats). |
 | Finances | `finances.html` | Entirely behind the password — a personal expense tracker. |
 | Health | `health.html` | Entirely behind the password — a workout log (plus optional breakfast/lunch/dinner notes and sleep duration), viewed one Sunday–Saturday week at a time with Prev/Next navigation; add, edit, and delete all require the password. |
 | Analytics | `analytics.html` | Entirely behind the password — a log of page visits (path, referrer, IP, user-agent, geo, and whether the visitor was already authenticated), reached by clicking the visit-count badge on the home page. Logging a visit is public (every visitor triggers it); reading the log back requires the password. |

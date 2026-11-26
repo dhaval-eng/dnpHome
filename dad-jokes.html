@@ -20,9 +20,58 @@
   }
   .page-head p { color: var(--ink-soft); margin: 0; max-width: 60ch; }
 
-  .joke-card { padding-block: 20px; border-top: 1px solid var(--line); }
-  .joke-card:first-of-type { border-top: none; padding-top: 0; }
-  .joke-card p { margin: 0; color: var(--ink); font-size: 16px; white-space: pre-wrap; }
+  .eight-ball-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    padding-block: 8px 24px;
+  }
+  .eight-ball {
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    border-radius: 50%;
+    filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.35));
+    transition: transform 0.15s ease;
+  }
+  .eight-ball:hover { transform: scale(1.03); }
+  .eight-ball:focus-visible { outline: 3px solid var(--accent); outline-offset: 6px; }
+  .eight-ball svg { display: block; width: 220px; height: 220px; }
+  .eight-ball .answer-face { display: none; }
+  .eight-ball.has-answer .eight-face { display: none; }
+  .eight-ball.has-answer .answer-face { display: inline; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* 3 × 0.5s = 1.5s total; keep in sync with SHAKE_MS in the script. */
+    .eight-ball.shaking { animation: shake 0.5s ease-in-out 3; }
+    .joke-reveal.show { animation: fade-up 0.4s ease both; }
+  }
+  @keyframes shake {
+    0%, 100% { transform: translate(0, 0) rotate(0); }
+    15% { transform: translate(-14px, 4px) rotate(-10deg); }
+    30% { transform: translate(12px, -6px) rotate(8deg); }
+    45% { transform: translate(-10px, 6px) rotate(-6deg); }
+    60% { transform: translate(8px, -4px) rotate(5deg); }
+    75% { transform: translate(-4px, 2px) rotate(-2deg); }
+  }
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .joke-reveal {
+    max-width: 560px;
+    min-height: 3.5em;
+    text-align: center;
+    font-family: var(--serif);
+    font-size: 1.25rem;
+    color: var(--ink);
+    white-space: pre-wrap;
+    margin: 0;
+  }
+  .joke-reveal.hint { font-family: var(--sans); font-size: 15px; color: var(--ink-faint); }
   .empty { color: var(--ink-faint); font-size: 14px; }
 
   .new-form {
@@ -65,8 +114,34 @@
 </header>
 
 <section class="wrap" style="padding-top: 0;">
-  <div id="joke-list">
-    <p class="empty">Loading…</p>
+  <div class="eight-ball-stage">
+    <button type="button" class="eight-ball" id="eight-ball" aria-label="Shake the magic 8-ball for a dad joke">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <defs>
+          <radialGradient id="ball-shade" cx="36%" cy="30%" r="75%">
+            <stop offset="0%" stop-color="#5d636a"/>
+            <stop offset="40%" stop-color="#1d2023"/>
+            <stop offset="100%" stop-color="#030404"/>
+          </radialGradient>
+          <radialGradient id="window-shade" cx="50%" cy="45%" r="60%">
+            <stop offset="0%" stop-color="#1b2f66"/>
+            <stop offset="100%" stop-color="#070d1f"/>
+          </radialGradient>
+        </defs>
+        <circle cx="100" cy="100" r="96" fill="url(#ball-shade)" stroke="rgba(255,255,255,0.1)" stroke-width="1.5"/>
+        <ellipse cx="70" cy="50" rx="30" ry="13" fill="#ffffff" opacity="0.14" transform="rotate(-32 70 50)"/>
+        <g class="eight-face">
+          <circle cx="100" cy="100" r="42" fill="#f6f5f0"/>
+          <text x="100" y="121" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-size="58" font-weight="700" fill="#111">8</text>
+        </g>
+        <g class="answer-face">
+          <circle cx="100" cy="100" r="44" fill="url(#window-shade)" stroke="#0a1430" stroke-width="3"/>
+          <polygon points="100,70 130,122 70,122" fill="#2f5fd8"/>
+          <text x="100" y="114" text-anchor="middle" font-family="IBM Plex Sans, Arial, sans-serif" font-size="28" font-weight="600" fill="#e8eeff">?</text>
+        </g>
+      </svg>
+    </button>
+    <p class="joke-reveal hint" id="joke-reveal" aria-live="polite">Loading jokes…</p>
   </div>
 </section>
 
@@ -92,29 +167,71 @@
 <script defer src="/_vercel/insights/script.js"></script>
 <script src="auth.js"></script>
 <script>
-  const jokeList = document.getElementById('joke-list');
+  const ball = document.getElementById('eight-ball');
+  const reveal = document.getElementById('joke-reveal');
   const form = document.getElementById('new-joke-form');
   const textInput = document.getElementById('joke-text');
   const errorEl = document.getElementById('form-error');
   const attemptAdd = initAuthGate(document.getElementById('joke-auth-gate'));
 
-  function escapeHtml(str) {
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
+  const SHAKE_MS = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1500;
+  let jokes = [];
+  let bag = [];
+  let lastShown = null;
+  let shaking = false;
+
+  function showHint(text) {
+    reveal.classList.add('hint');
+    reveal.classList.remove('show');
+    reveal.textContent = text;
+  }
+
+  // Shuffle-bag: every joke comes up once before any repeats, and a new
+  // round never starts with the joke that was just shown.
+  function nextJoke() {
+    if (bag.length === 0) {
+      bag = jokes.slice();
+      for (let i = bag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [bag[i], bag[j]] = [bag[j], bag[i]];
+      }
+      if (bag.length > 1 && bag[bag.length - 1].id === lastShown?.id) {
+        [bag[0], bag[bag.length - 1]] = [bag[bag.length - 1], bag[0]];
+      }
+    }
+    lastShown = bag.pop();
+    return lastShown;
   }
 
   async function loadJokes() {
     const res = await fetch('/api/dad-jokes');
     if (!res.ok) {
-      jokeList.innerHTML = '<p class="empty">Could not load jokes.</p>';
+      showHint('Could not load jokes.');
       return;
     }
-    const jokes = await res.json();
-    jokeList.innerHTML = jokes.length
-      ? jokes.map((j) => `<div class="joke-card"><p>${escapeHtml(j.text)}</p></div>`).join('')
-      : '<p class="empty">No jokes yet — add the first one below.</p>';
+    jokes = await res.json();
+    bag = [];
+    if (!lastShown) {
+      showHint(jokes.length ? 'Click the 8-ball for a dad joke.' : 'No jokes yet — add the first one below.');
+    }
   }
+
+  ball.addEventListener('click', () => {
+    if (shaking || jokes.length === 0) return;
+    shaking = true;
+    ball.classList.add('shaking');
+    if (SHAKE_MS > 0) showHint('Shaking…');
+
+    setTimeout(() => {
+      ball.classList.remove('shaking');
+      ball.classList.add('has-answer');
+      reveal.classList.remove('hint');
+      reveal.textContent = nextJoke().text;
+      void reveal.offsetWidth; // restart the fade-in animation
+      reveal.classList.add('show');
+      shaking = false;
+    }, SHAKE_MS);
+  });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
