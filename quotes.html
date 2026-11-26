@@ -152,6 +152,26 @@
     return div.innerHTML;
   }
 
+  let listedQuotes = [];
+  let todaysQuote = null;
+
+  // Same normalization the server uses for its duplicate check.
+  function normalizeQuote(text) {
+    return text.toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+
+  // Runs after either the list or today's quote loads, whichever is last.
+  function syncQotdButton() {
+    const addBtn = document.getElementById('qotd-add');
+    if (!addBtn || !todaysQuote) return;
+    const target = normalizeQuote(todaysQuote.text);
+    if (listedQuotes.some((q) => normalizeQuote(q.text) === target)) {
+      addBtn.disabled = true;
+      const statusEl = document.getElementById('qotd-status');
+      if (!statusEl.textContent) statusEl.textContent = 'Already in your quotes.';
+    }
+  }
+
   async function loadQuotes() {
     const res = await fetch('/api/quotes');
     if (!res.ok) {
@@ -159,6 +179,8 @@
       return;
     }
     const quotes = await res.json();
+    listedQuotes = quotes;
+    syncQotdButton();
     quoteList.innerHTML = quotes.length
       ? quotes
           .map(
@@ -181,6 +203,7 @@
       return;
     }
     const quote = await res.json();
+    todaysQuote = quote;
 
     qotdEl.innerHTML = `
       <blockquote>"${escapeHtml(quote.text)}"</blockquote>
@@ -219,6 +242,8 @@
         statusEl.textContent = 'Could not add that quote.';
       }
     });
+
+    syncQotdButton();
   }
 
   form.addEventListener('submit', async (e) => {
