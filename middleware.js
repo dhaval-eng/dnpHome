@@ -102,9 +102,10 @@ export default async function middleware(request) {
     });
   }
 
-  // Reading blog posts, quotes, and dad jokes is public — no auth required.
-  // Adding new ones (POST) still requires the password, handled below.
-  const PUBLIC_READ_PATHS = ['/api/blog-posts', '/api/quotes', '/api/dad-jokes'];
+  // Reading blog posts, quotes, the quote of the day, and dad jokes is public —
+  // no auth required. Adding new ones (POST) still requires the password,
+  // handled below.
+  const PUBLIC_READ_PATHS = ['/api/blog-posts', '/api/quotes', '/api/quote-of-the-day', '/api/dad-jokes'];
   if (PUBLIC_READ_PATHS.includes(pathname) && request.method === 'GET') {
     return next();
   }

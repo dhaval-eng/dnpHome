@@ -45,6 +45,25 @@ test('GET /api/quotes and /api/dad-jokes are public with no cookie', async () =>
   }
 });
 
+test('GET /api/quote-of-the-day is public with no cookie', async () => {
+  setPassword();
+  const res = await middleware(new Request('https://example.com/api/quote-of-the-day'));
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('x-middleware-next'), '1');
+});
+
+test('POST /api/quotes with no cookie is rejected (adding the quote of the day needs the password)', async () => {
+  setPassword();
+  const res = await middleware(
+    new Request('https://example.com/api/quotes', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text: 'x', author: 'y' }),
+    })
+  );
+  assert.equal(res.status, 401);
+});
+
 test('GET and POST /api/comments are public with no cookie', async () => {
   setPassword();
   const getRes = await middleware(new Request('https://example.com/api/comments?post_id=1'));

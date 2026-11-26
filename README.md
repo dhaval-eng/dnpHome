@@ -10,7 +10,7 @@ private workout log, and private visit analytics), deployed on Vercel.
 |---|---|---|
 | Home / bio | `index.html` | Public |
 | Blogs | `blogs.html`, `post.html`, `all-posts.html` | Public to read. Publishing and editing require the site password. Individual posts can also be marked "restricted," which gates reading that post (and its comments) behind the password too. |
-| Quotes | `quotes.html` | Public to read; adding a quote requires the password. |
+| Quotes | `quotes.html` | Public to read; adding a quote requires the password. A "Quote of the day" from [ZenQuotes](https://zenquotes.io/) (credited per its free-tier terms) shows at the top and can be added to the list — duplicates are rejected, ignoring case/punctuation/spacing. |
 | Dad Jokes | `dad-jokes.html` | Public to read; adding a joke requires the password. |
 | Finances | `finances.html` | Entirely behind the password — a personal expense tracker. |
 | Health | `health.html` | Entirely behind the password — a workout log (plus optional breakfast/lunch/dinner notes and sleep duration), viewed one Sunday–Saturday week at a time with Prev/Next navigation; add, edit, and delete all require the password. |
@@ -54,6 +54,7 @@ dnpHome/
 │   ├── blog-posts.js
 │   ├── comments.js
 │   ├── quotes.js
+│   ├── quote-of-the-day.js   # fetches ZenQuotes once per UTC day, cached in Postgres
 │   ├── dad-jokes.js
 │   ├── transactions.js
 │   ├── health-log.js
@@ -111,6 +112,11 @@ framework dependency. Coverage so far:
 - `tests/health-log.test.js` — validation (required fields, rejecting a
   non-positive duration) and CRUD behavior in `api/health-log.js`, using
   the same fake-`sql` approach.
+- `tests/quotes.test.js` and `tests/quote-of-the-day.test.js` — the
+  duplicate-quote check, and that the daily quote is cached (one ZenQuotes
+  call per day), defaults a missing author to "Unknown", and never caches
+  ZenQuotes' rate-limit notice. The ZenQuotes call is injected as a fake
+  `fetch`, the same way `sql` is.
 - `tests/track-visit.test.js` — that `api/track-visit.js` logs the right
   ip/user-agent/geo fields from request headers and tolerates a minimal
   body, using the same fake-`sql` approach.

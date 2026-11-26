@@ -65,6 +65,31 @@
   }
   .new-form textarea { min-height: 90px; resize: vertical; }
   .form-error { color: #c0392b; font-size: 13.5px; margin: 0; min-height: 1em; }
+
+  .qotd {
+    background: var(--accent-soft);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+  }
+  .qotd blockquote {
+    font-family: var(--serif);
+    font-size: 1.35rem;
+    font-style: italic;
+    color: var(--ink);
+    margin: 0 0 10px;
+  }
+  .qotd .quote-author {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--ink-soft);
+    margin: 0 0 16px;
+  }
+  .qotd-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .qotd-status { font-size: 13.5px; color: var(--ink-soft); margin: 0; }
+  .qotd-status.error { color: #c0392b; }
+  .qotd-credit { font-size: 12px; color: var(--ink-faint); margin: 14px 0 0; }
+  .qotd-credit a { color: var(--accent-ink); }
 </style>
 
 <div id="site-nav"></div>
@@ -76,6 +101,13 @@
 </header>
 
 <section class="wrap" style="padding-top: 0;">
+  <p class="eyebrow">Quote of the day</p>
+  <div class="qotd" id="qotd">
+    <p class="empty">Loading today's quote…</p>
+  </div>
+</section>
+
+<section class="wrap">
   <div id="quote-list">
     <p class="empty">Loading…</p>
   </div>
@@ -140,6 +172,55 @@
       : '<p class="empty">No quotes yet — add the first one below.</p>';
   }
 
+  const qotdEl = document.getElementById('qotd');
+
+  async function loadQuoteOfTheDay() {
+    const res = await fetch('/api/quote-of-the-day');
+    if (!res.ok) {
+      qotdEl.innerHTML = '<p class="empty">Today\'s quote isn\'t available right now.</p>';
+      return;
+    }
+    const quote = await res.json();
+
+    qotdEl.innerHTML = `
+      <blockquote>"${escapeHtml(quote.text)}"</blockquote>
+      <p class="quote-author">— ${escapeHtml(quote.author)}</p>
+      <div class="qotd-actions">
+        <button type="button" class="btn btn-primary" id="qotd-add">Add to my quotes</button>
+        <p class="qotd-status" id="qotd-status"></p>
+      </div>
+      <div id="qotd-auth-gate"></div>
+      <p class="qotd-credit">Inspirational quotes provided by <a href="https://zenquotes.io/" target="_blank" rel="noopener">ZenQuotes API</a></p>
+    `;
+
+    const addBtn = document.getElementById('qotd-add');
+    const statusEl = document.getElementById('qotd-status');
+    const attemptQotdAdd = initAuthGate(document.getElementById('qotd-auth-gate'));
+
+    addBtn.addEventListener('click', async () => {
+      statusEl.textContent = '';
+      statusEl.classList.remove('error');
+
+      const res = await attemptQotdAdd(() => fetch('/api/quotes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: quote.text, author: quote.author }),
+      }));
+
+      if (res.ok) {
+        addBtn.disabled = true;
+        statusEl.textContent = 'Added to your quotes.';
+        loadQuotes();
+      } else if (res.status === 409) {
+        addBtn.disabled = true;
+        statusEl.textContent = 'Already in your quotes.';
+      } else {
+        statusEl.classList.add('error');
+        statusEl.textContent = 'Could not add that quote.';
+      }
+    });
+  }
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     errorEl.textContent = '';
@@ -156,7 +237,7 @@
     }));
 
     if (!res.ok) {
-      errorEl.textContent = 'Could not add that quote.';
+      errorEl.textContent = res.status === 409 ? 'That quote is already in your list.' : 'Could not add that quote.';
       return;
     }
 
@@ -164,6 +245,7 @@
     loadQuotes();
   });
 
+  loadQuoteOfTheDay();
   loadQuotes();
 </script>
 </body>

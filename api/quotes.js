@@ -39,6 +39,18 @@ export default async function handler(req, res, sql) {
       return res.status(400).json({ error: 'text is required' });
     }
 
+    // Duplicate check ignores case, punctuation, and spacing, so the same
+    // quote with different quote marks or a trailing period still matches.
+    const normalized = trimmedText.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const existing = await sql`
+      SELECT id FROM quotes
+      WHERE regexp_replace(lower(text), '[^a-z0-9]', '', 'g') = ${normalized}
+      LIMIT 1
+    `;
+    if (existing.length > 0) {
+      return res.status(409).json({ error: 'That quote is already in your list.' });
+    }
+
     const rows = await sql`
       INSERT INTO quotes (text, author)
       VALUES (${trimmedText}, ${trimmedAuthor || null})
